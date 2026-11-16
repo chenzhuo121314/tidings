@@ -4,43 +4,100 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tidings of Blossoms over the Glacier</title>
-<meta name="description" content="A crocheted cowl that is a Klein bottle: how it is made, and the piece from every side.">
+<meta name="description" content="A crocheted cowl that is a figure-eight Klein bottle: the piece, how a flat sheet closes into its shape, and how it is made.">
+<meta name="theme-color" content="#1c1917">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=Noto+Serif+SC:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Inter:wght@300;400;500&family=Noto+Serif+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=56">
 </head>
 <body>
-<button class="lang" id="lang" type="button" data-i18n="switchTo">中文</button>
+<nav class="top">
+  <a class="mark" href="#" data-i18n="title">Tidings of Blossoms over the Glacier</a>
+  <div class="links">
+    <a href="#sheet" data-i18n="navSheet"></a>
+    <a href="#build" data-i18n="navBuild"></a>
+    <a href="#math" data-i18n="navMath"></a>
+    <a href="#album" class="album-link" data-i18n="navPiece"></a>
+  </div>
+  <button class="lang" id="lang" type="button" data-i18n="switchTo">中文</button>
+</nav>
+
 <header class="hero">
   <div class="hero-text">
     <h1 data-i18n="title">Tidings of Blossoms over the Glacier</h1>
     <p class="alt-title" data-i18n="altTitle">冰河花信</p>
     <p class="lede" data-i18n="lede"></p>
-    <p class="meta" data-i18n="meta"></p>
+    <p class="meta"><span data-i18n="meta"></span><a href="#album" class="album-link more" data-i18n="morePhotos"></a></p>
   </div>
-  <figure class="hero-photo"><img src="img/tidings_1_round.jpg" data-i18n-alt="heroAlt" alt="" width="1200" height="1600"></figure>
+  <figure class="hero-photo"><img src="img/tidings_5_stuffed.jpg" data-i18n-alt="heroAlt" alt="" width="1200" height="1200" fetchpriority="high"></figure>
 </header>
 
 <main>
+<section class="showcase" id="render" aria-label="Render">
+  <figure class="sc-main"><video id="turn" src="video/render-turn.mp4?v=3" poster="video/render-turn-poster.jpg?v=3" width="1280" height="720" autoplay muted loop playsinline preload="auto" aria-label="Render of the cowl turning slowly on a dark cloth"></video>
+    <div class="sc-skel"><canvas id="turnSkel" aria-hidden="true"></canvas><p id="turnCap"></p></div>
+    <button class="sc-pause" id="turnPause" type="button"></button>
+  </figure>
+  <p class="sc-cap" data-i18n="renderCap"></p>
+</section>
+
+<section id="sheet">
+  <header class="sec-head"><span class="num">I</span><h2 data-i18n="sheetH"></h2></header>
+  <p class="intro" data-i18n="sheetIntro"></p>
+  <p class="howto" data-i18n-html="howSheet"></p>
+  <div class="viewer wide" id="sheetViewer"><canvas id="sheetCv"></canvas><span class="drag-hint" data-i18n="dragSheet"></span></div>
+  <div class="panel bar">
+    <div class="bar-left">
+      <p class="steps-h" data-i18n="stepsH"></p>
+      <ol class="steps">
+        <li><b>1</b><span data-i18n="sStep0"></span></li>
+        <li><b>2</b><span data-i18n="sStep1"></span></li>
+        <li><b>3</b><span data-i18n="sStep2"></span></li>
+      </ol>
+      <div class="controls">
+        <button id="sheetPlay" type="button"></button>
+        <input id="sheetScrub" type="range" min="0" max="2000" value="0" aria-label="Timeline">
+      </div>
+      <div class="toggles"><label><input type="checkbox" id="sheetSelf"> <span data-i18n="tDbl"></span></label></div>
+    </div>
+    <p class="caption big" id="sheetCap"></p>
+  </div>
+  <div class="prose notes" id="sheetNotes"></div>
+</section>
+
 <section id="build">
-  <h2 data-i18n="buildH"></h2>
+  <header class="sec-head"><span class="num">II</span><h2 data-i18n="buildH"></h2></header>
   <p class="intro" data-i18n="buildIntro"></p>
+  <div class="stitches">
+    <div><h3><i class="dot blue"></i><span data-i18n="stJH"></span></h3><p data-i18n-html="stJP"></p></div>
+    <div><h3><i class="dot red"></i><span data-i18n="stBH"></span></h3><p data-i18n-html="stBP"></p></div>
+  </div>
+  <figure class="step-fig">
+    <h3 data-i18n="stepH"></h3>
+    <p data-i18n-html="stepP"></p>
+    <svg class="step-svg" viewBox="0 0 860 214" role="img" aria-hidden="true"><path d="M130.0 178.0Q103.6 112.0 130.0 46.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M130.0 178.0Q130.0 112.0 130.0 46.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M130.0 178.0Q156.4 112.0 130.0 46.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="130" cy="178" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="130" cy="46" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="130" cy="46" r="10.5" fill="none" stroke="#efe8de" stroke-width="1.2" stroke-dasharray="2 3"/><path d="M290 18L314.5 42.5" stroke="#9e9389" stroke-width="1.4" stroke-dasharray="4 4" fill="none"/><path d="M318.1 39.0L319.5 47.5L311.0 46.1" stroke="#9e9389" stroke-width="1.4" fill="none"/><path d="M330.0 58.0Q407.8 57.2 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M330.0 58.0Q400.0 81.0 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M330.0 58.0Q392.2 104.8 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M352.0 176.0Q398.8 119.9 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M352.0 176.0Q411.0 140.0 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M352.0 176.0Q423.2 160.1 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M462.0 196.0Q450.4 148.6 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M462.0 196.0Q466.0 150.0 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M462.0 196.0Q481.6 151.4 470.0 104.0" stroke="#c05a4f" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="330" cy="58" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="330" cy="58" r="10.5" fill="none" stroke="#e5a093" stroke-width="1.6"/><circle cx="352" cy="176" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="462" cy="196" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="470" cy="104" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="470" cy="104" r="10.5" fill="none" stroke="#efe8de" stroke-width="1.2" stroke-dasharray="2 3"/><text x="312" y="76" fill="#9e9389" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">1</text><text x="336" y="186" fill="#9e9389" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text><text x="476" y="206" fill="#9e9389" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text><path d="M560 160L577.1 135.8" stroke="#9e9389" stroke-width="1.4" stroke-dasharray="4 4" fill="none"/><path d="M573.0 132.9L581.1 130.1L581.2 138.7" stroke="#9e9389" stroke-width="1.4" fill="none"/><path d="M628.0 190.0Q635.0 131.2 668.0 82.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M628.0 190.0Q648.0 136.0 668.0 82.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M628.0 190.0Q661.0 140.8 668.0 82.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M712.0 24.0Q741.0 69.9 746.0 124.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M712.0 24.0Q729.0 74.0 746.0 124.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M712.0 24.0Q717.0 78.1 746.0 124.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M790.0 192.0Q795.5 135.7 826.0 88.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M790.0 192.0Q808.0 140.0 826.0 88.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M790.0 192.0Q820.5 144.3 826.0 88.0" stroke="#8fc9dc" stroke-opacity="0.35" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M590.0 118.0Q624.7 90.6 668.0 82.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M590.0 118.0Q629.0 100.0 668.0 82.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M590.0 118.0Q633.3 109.4 668.0 82.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M668.0 82.0Q712.0 93.6 746.0 124.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M668.0 82.0Q707.0 103.0 746.0 124.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M668.0 82.0Q702.0 112.4 746.0 124.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M746.0 124.0Q781.7 96.4 826.0 88.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M746.0 124.0Q786.0 106.0 826.0 88.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M746.0 124.0Q790.3 115.6 826.0 88.0" stroke="#8fc9dc" stroke-opacity="1" stroke-width="3.2" fill="none" stroke-linecap="round"/><circle cx="628" cy="190" r="5.5" fill="#efe8de" fill-opacity="0.5"/><circle cx="712" cy="24" r="5.5" fill="#efe8de" fill-opacity="0.5"/><circle cx="790" cy="192" r="5.5" fill="#efe8de" fill-opacity="0.5"/><circle cx="590" cy="118" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="590" cy="118" r="10.5" fill="none" stroke="#e5a093" stroke-width="1.6"/><circle cx="668" cy="82" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="668" cy="82" r="10.5" fill="none" stroke="#e5a093" stroke-width="1.6"/><circle cx="746" cy="124" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="746" cy="124" r="10.5" fill="none" stroke="#e5a093" stroke-width="1.6"/><circle cx="826" cy="88" r="5.5" fill="#efe8de" fill-opacity="1"/><circle cx="826" cy="88" r="10.5" fill="none" stroke="#efe8de" stroke-width="1.2" stroke-dasharray="2 3"/><text x="629.0" y="78.0" fill="#efe8de" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">1</text><text x="707.0" y="125.0" fill="#efe8de" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">2</text><text x="786.0" y="84.0" fill="#efe8de" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">3</text><line x1="250" y1="20" x2="250" y2="200" stroke="#3a332e"/><line x1="550" y1="20" x2="550" y2="200" stroke="#3a332e"/></svg>
+    <div class="step-caps"><figcaption data-i18n="stepCap0"></figcaption><figcaption data-i18n="stepCap1"></figcaption><figcaption data-i18n="stepCap2"></figcaption></div>
+    <ul class="step-legend"><li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="4.5" fill="#efe8de"/></svg><span data-i18n="lgKnot"></span></li><li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="4.5" fill="#efe8de"/><circle cx="14" cy="10" r="8.5" fill="none" stroke="#e5a093" stroke-width="1.6"/></svg><span data-i18n="lgFirst"></span></li><li><svg viewBox="0 0 28 20" aria-hidden="true"><circle cx="14" cy="10" r="4.5" fill="#efe8de"/><circle cx="14" cy="10" r="8.5" fill="none" stroke="#efe8de" stroke-width="1.2" stroke-dasharray="2 3"/></svg><span data-i18n="lgEnd"></span></li><li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M2 16L20 6" stroke="#9e9389" stroke-width="1.4" stroke-dasharray="4 4"/><path d="M15 5L23 4.5L19 11.5" stroke="#9e9389" stroke-width="1.4" fill="none"/></svg><span data-i18n="lgYarn"></span></li><li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10Q14 2 26 10M2 10Q14 10 26 10M2 10Q14 18 26 10" stroke="#c05a4f" stroke-width="2.2" fill="none"/></svg><span data-i18n="lgRed"></span></li><li><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M2 10Q14 4 26 10M2 10Q14 10 26 10M2 10Q14 16 26 10" stroke="#8fc9dc" stroke-width="2.2" fill="none"/></svg><span data-i18n="lgBlue"></span></li><li><svg viewBox="0 0 28 20" aria-hidden="true"><text x="14" y="11" fill="#9e9389" font-size="13" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="middle">1</text></svg><span data-i18n="lgNum"></span></li></ul>
+  </figure>
+  <p class="howto" data-i18n-html="howBuild"></p>
   <div class="stage">
     <div class="viewer" id="viewer">
       <canvas id="cv"></canvas>
       <div class="labels" id="labels"></div>
       <p class="sub" id="sub" aria-live="polite"></p>
       <div class="loading" id="loading" data-i18n="loading"></div>
+      <span class="drag-hint" data-i18n="dragBuild"></span>
     </div>
     <aside class="panel">
+      <p class="steps-h" data-i18n="stepsH"></p>
       <ol class="steps" id="steps">
         <li data-seg="0"><b>1</b><span data-i18n="step0"></span></li>
         <li data-seg="1"><b>2</b><span data-i18n="step1"></span></li>
         <li data-seg="2"><b>3</b><span data-i18n="step2"></span></li>
-        <li data-seg="3"><b>9</b><span data-i18n="step3"></span></li>
-        <li data-seg="4"><b>…</b><span data-i18n="step4"></span></li>
-        <li data-seg="5"><b>✓</b><span data-i18n="step5"></span></li>
+        <li data-seg="3"><b>4</b><span data-i18n="step3"></span></li>
+        <li data-seg="4"><b>5</b><span data-i18n="step4"></span></li>
+        <li data-seg="5"><b>6</b><span data-i18n="step5"></span></li>
       </ol>
       <p class="caption" id="caption"></p>
       <div class="controls">
@@ -62,20 +119,85 @@
       </div>
     </aside>
   </div>
-</section>
 
-<section id="photos">
-  <h2 data-i18n="photosH"></h2>
-  <div class="gallery">
-    <figure><img src="img/tidings_1_round.jpg" data-i18n-alt="cap1" alt="" loading="lazy" width="1200" height="1600"><figcaption data-i18n="cap1"></figcaption></figure>
-    <figure><img src="img/tidings_2_triangular.jpg" data-i18n-alt="cap2" alt="" loading="lazy" width="1200" height="1600"><figcaption data-i18n="cap2"></figcaption></figure>
-    <figure><img src="img/tidings_4_on_a_model.jpg" data-i18n-alt="cap3" alt="" loading="lazy" width="1200" height="1600"><figcaption data-i18n="cap3"></figcaption></figure>
+  <div class="follow">
+    <h3 data-i18n="flwH"></h3>
+    <p class="intro" data-i18n="flwIntro"></p>
+    <div class="flw-canvas"><canvas id="flwCv"></canvas></div>
+    <div class="panel bar">
+      <div class="bar-left">
+        <div class="flw-head"><span id="flwHead"></span><span id="flwStep"></span></div>
+        <div class="controls">
+          <button id="flwPlay" type="button"></button>
+          <button id="flwPrev" type="button" aria-label="Previous step">‹</button>
+          <button id="flwNext" type="button" aria-label="Next step">›</button>
+          <select id="flwSpeed" aria-label="Speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="6">6×</option></select>
+        </div>
+        <input id="flwScrub" type="range" min="0" value="0" aria-label="Step">
+        <div class="views"><span data-i18n="flwGo"></span><select id="flwFlower" aria-label="Flower"></select></div>
+      </div>
+      <p class="caption big" id="flwText"></p>
+    </div>
   </div>
 </section>
 
 <section id="math" class="prose">
-  <h2 data-i18n="mathH"></h2>
-  <div id="mathBody"></div>
+  <header class="sec-head"><span class="num">III</span><h2 data-i18n="mathH"></h2></header>
+  <p class="intro" data-i18n="mIntro"></p>
+
+  <div class="mstep">
+    <div class="mtext"><h3 data-i18n="m1H"></h3><p data-i18n-html="m1P"></p></div>
+    <div class="mfig mpair">
+      <figure><div class="viewer mv"><canvas id="mvRingA"></canvas></div><figcaption data-i18n="m1capA"></figcaption></figure>
+      <figure><div class="viewer mv"><canvas id="mvRingB"></canvas></div><figcaption data-i18n="m1capB"></figcaption></figure>
+    </div>
+  </div>
+
+  <div class="mstep">
+    <div class="mtext"><h3 data-i18n="mLH"></h3><p data-i18n-html="mLP"></p></div>
+    <figure class="mfig">
+      <div class="lace-cv"><canvas id="mvLace"></canvas></div>
+      <div class="views mctl"><button type="button" id="laceFill"></button></div>
+      <figcaption class="mcap1" data-i18n="mLcap"></figcaption>
+    </figure>
+  </div>
+
+  <div class="mstep">
+    <div class="mtext"><h3 data-i18n="m2H"></h3><p data-i18n-html="m2P"></p></div>
+    <figure class="mfig">
+      <div class="viewer wide mv"><canvas id="mvKlein"></canvas><span class="state-tag" id="kleinState"></span><span class="drag-hint" data-i18n="dragSheet"></span></div>
+      <div class="views mctl">
+        <button type="button" class="accent" id="kleinGo"></button>
+        <label class="toggles"><input type="checkbox" id="mvCut" checked> <span data-i18n="mCut"></span></label>
+      </div>
+      <figcaption class="mcap1" data-i18n="m2cap"></figcaption>
+    </figure>
+  </div>
+
+  <div class="mstep text-only">
+    <div class="mtext"><h3 data-i18n="m3H"></h3><p data-i18n-html="m3P"></p></div>
+  </div>
+
+  <div class="mstep">
+    <div class="mtext"><h3 data-i18n="m4H"></h3><p data-i18n-html="m4P"></p></div>
+    <figure class="mfig">
+      <div class="viewer mv" style="aspect-ratio: 2.1 / 1"><canvas id="mvShear" style="cursor:pointer"></canvas></div>
+      <div class="views mctl">
+        <label class="toggles"><span data-i18n="shLean"></span> <input type="range" id="shearLean" min="-30" max="30" value="0"></label>
+        <label class="toggles"><span data-i18n="shOne"></span> <input type="range" id="shearOne" min="-35" max="35" value="0"></label>
+      </div>
+      <div class="views mctl">
+        <button type="button" id="shearSway" data-i18n="shSway"></button>
+        <button type="button" id="shearReset" data-i18n="shReset"></button>
+      </div>
+      <figcaption class="mcap1" data-i18n="m4cap"></figcaption>
+    </figure>
+  </div>
+
+  <div class="deeper">
+    <h3 data-i18n="deeperH"></h3>
+    <div id="mathBody"></div>
+  </div>
 </section>
 </main>
 
@@ -83,11 +205,58 @@
   <p data-i18n="footer"></p>
 </footer>
 
-<script src="vendor/three.min.js?v=20"></script>
-<script src="vendor/OrbitControls.js?v=20"></script>
-<script src="i18n.js?v=20"></script>
-<script src="data.js?v=20"></script>
-<script src="yarn.js?v=20"></script>
-<script src="app.js?v=20"></script>
+<dialog class="album" id="album">
+  <div class="album-in">
+    <header><h2 data-i18n="photosH"></h2><form method="dialog"><button class="close" aria-label="Close">×</button></form></header>
+    <div class="gallery">
+      <figure><button type="button" class="zoom"><img src="img/tidings_1_round.jpg" data-i18n-alt="cap1" alt="" loading="lazy" width="1200" height="1600"></button><figcaption data-i18n="cap1"></figcaption></figure>
+      <figure><button type="button" class="zoom"><img src="img/tidings_2_triangular.jpg" data-i18n-alt="cap2" alt="" loading="lazy" width="1200" height="1600"></button><figcaption data-i18n="cap2"></figcaption></figure>
+      <figure><button type="button" class="zoom"><img src="img/tidings_4_on_a_model.jpg" data-i18n-alt="cap3" alt="" loading="lazy" width="1200" height="1600"></button><figcaption data-i18n="cap3"></figcaption></figure>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="lightbox" id="lightbox">
+  <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+  <img alt=""><p></p>
+</dialog>
+
+<script src="vendor/three.min.js?v=56"></script>
+<script src="vendor/OrbitControls.js?v=56"></script>
+<script src="i18n.js?v=56"></script>
+<script src="data.js?v=56"></script>
+<script src="yarn.js?v=56"></script>
+<script src="video/render-turn-cam.js?v=56"></script>
+<script src="turn.js?v=56"></script>
+<script src="sheet.js?v=56"></script>
+<script src="mathviz.js?v=56"></script>
+<script src="stretch.js?v=56"></script>
+<script src="lace.js?v=56"></script>
+<script src="app.js?v=56"></script>
+<script src="follow.js?v=56"></script>
+<script>
+(function () {
+  var turn = document.getElementById('turn');
+  if (turn && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { turn.removeAttribute('autoplay'); turn.pause(); }
+  var album = document.getElementById('album');
+  Array.prototype.forEach.call(document.querySelectorAll('.album-link'), function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); if (album.showModal) album.showModal(); });
+  });
+  album.addEventListener('click', function (e) { if (e.target === album) album.close(); });
+  var lb = document.getElementById('lightbox'), img = lb.querySelector('img'), cap = lb.querySelector('p');
+  Array.prototype.forEach.call(document.querySelectorAll('.gallery .zoom'), function (b) {
+    b.addEventListener('click', function () {
+      var src = b.querySelector('img'); img.src = src.src; img.alt = src.alt;
+      cap.textContent = b.parentNode.querySelector('figcaption').textContent;
+      if (lb.showModal) lb.showModal(); else window.open(src.src);
+    });
+  });
+  lb.addEventListener('click', function (e) { if (e.target === lb) lb.close(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.drag-hint'), function (h) {
+    var v = h.parentNode, gone = function () { h.classList.add('gone'); };
+    v.addEventListener('pointerdown', gone); v.addEventListener('wheel', gone, { passive: true });
+  });
+})();
+</script>
 </body>
 </html>

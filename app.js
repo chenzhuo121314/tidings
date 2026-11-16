@@ -9,7 +9,7 @@
 
   var renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setClearColor(0x17181b);
+  renderer.setClearColor(0x1a1715);
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   var SMALL = Math.min(screen.width, screen.height) < 600;
@@ -22,21 +22,21 @@
   // soft studio: a dim room with two large panels lights the yarn (reflections and sheen), one key light casts shadows
   (function () {
     var room = new THREE.Scene(), box = new THREE.BoxGeometry(1, 1, 1);
-    var walls = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0x1c1d21, side: THREE.BackSide }));
+    var walls = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: 0x1f1b18, side: THREE.BackSide }));
     walls.scale.set(30, 30, 30); room.add(walls);
-    [[0xfff1e0, 1.6, [8, -10, 12], [10, 0.4, 8]], [0xc9d6ff, 0.6, [-12, 8, 2], [0.4, 12, 8]], [0xffffff, 0.35, [0, 0, -14], [12, 12, 0.4]]].forEach(function (q) {
+    [[0xfff0dc, 1.6, [8, -10, 12], [10, 0.4, 8]], [0xd2def0, 0.55, [-12, 8, 2], [0.4, 12, 8]], [0xffffff, 0.35, [0, 0, -14], [12, 12, 0.4]]].forEach(function (q) {
       var m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(q[0]).multiplyScalar(q[1]) }));
       m.position.set(q[2][0], q[2][1], q[2][2]); m.scale.set(q[3][0], q[3][1], q[3][2]); room.add(m);
     });
     var pm = new THREE.PMREMGenerator(renderer);
     scene.environment = pm.fromScene(room, 0.04).texture; pm.dispose();
   })();
-  scene.add(new THREE.HemisphereLight(0xf4f0ea, 0x2a2c33, 0.12));
+  scene.add(new THREE.HemisphereLight(0xf6efe6, 0x2a2420, 0.12));
   var key = new THREE.DirectionalLight(0xfff4e8, 1.1); key.position.set(7, -9, 13); scene.add(key);
   key.castShadow = true; key.shadow.mapSize.set(SMALL ? 1024 : 2048, SMALL ? 1024 : 2048);
   var sc = key.shadow.camera; sc.left = sc.bottom = -8.5; sc.right = sc.top = 8.5; sc.near = 4; sc.far = 36;
   key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03; key.shadow.radius = 3;
-  var fill = new THREE.DirectionalLight(0xa9c0ff, 0.45); fill.position.set(-8, 6, -4); scene.add(fill);
+  var fill = new THREE.DirectionalLight(0xbcd0ec, 0.4); fill.position.set(-8, 6, -4); scene.add(fill);
   // the key light rides with the camera, from its upper left, so every view shows the round of each thread
   var keyOff = new V3(-0.55, 0.75, 0.4);
   function placeKey() {
@@ -50,10 +50,10 @@
 
   // ---------- colours ----------
   var hex = function (h) { return new THREE.Color(h).convertSRGBToLinear(); };
-  var VIOLETS = [hex('#3c2f96'), hex('#4a33a0'), hex('#3b3699'), hex('#4b2f9c')];   // first band: deep blue-violet
-  var BLUES = [hex('#b3bdf2'), hex('#c2c4f6'), hex('#aec6f0'), hex('#c4bdf3')];     // centre band: pale blue-violet
+  var VIOLETS = [hex('#3f74a6'), hex('#4a6fb8'), hex('#3d7aa8'), hex('#5170b6')];   // first band: deep glacier blue
+  var BLUES = [hex('#a6d3e3'), hex('#b9dcef'), hex('#a2cfe0'), hex('#bdd3f2')];     // centre band: pale glacier blue
   var PINKS = [hex('#a9483a'), hex('#c85f50'), hex('#e8988a'), hex('#c85f50')];
-  var GOLD = hex('#f2c14e'), GREY = hex('#4a4e57');
+  var GOLD = hex('#f1c97a'), GREY = hex('#504843');
   function cyc(stops, u) {
     u = ((u % 1) + 1) % 1; var x = u * stops.length, i = Math.floor(x), f = x - i;
     return stops[i].clone().lerp(stops[(i + 1) % stops.length], f);
@@ -71,15 +71,25 @@
   function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function ease(x) { x = clamp(x); return x * x * (3 - 2 * x); }
 
-  // start time and duration of each flower
-  function sched(f) {
-    if (f.step === 1) return [SEG[0][0] + LEAD + (f.n - 1) * A_DUR, A_DUR * 0.9];
-    if (f.step === 2) return [SEG[1][0] + PAD + (f.n - 1) * R_DUR, R_DUR * 1.5];
-    if (f.n <= 8) return [SEG[2][0] + (f.n - 1) * C_DUR, C_DUR * 0.9];
-    if (f.n === 9) return [SEG[3][0] + F9.grow0, F9.grow1 - F9.grow0];
-    return [SEG[4][0] + (f.n - 10) * C_DUR, C_DUR * 0.9];
+  // The real crochet order: data.js gives each bunch the closing that makes it (q). The closings of each
+  // segment are spread evenly over it; the bunches of one closing grow together. f._t: a flower's start and end.
+  var QT = [];
+  function schedule() {
+    var nq = 0, qf = [];
+    D.bunches.forEach(function (b) { nq = Math.max(nq, b.q + 1); qf[b.q] = b.f; });
+    var segOf = function (k) { var f = flowers[k]; return f.step === 1 ? 0 : f.step === 2 ? 1 : f.ord <= 8 ? 2 : f.ord === 9 ? 3 : 4; };
+    var win = [[SEG[0][0] + LEAD, SEG[0][1] - 0.5 * S], [SEG[1][0] + PAD, SEG[1][1] - PAD], [SEG[2][0], SEG[2][1] - 0.5 * S],
+               [SEG[3][0] + F9.grow0, SEG[3][0] + F9.grow1], [SEG[4][0], SEG[4][1] - 0.5 * S]];
+    var bySeg = [[], [], [], [], []];
+    for (var q = 0; q < nq; q++) bySeg[segOf(qf[q])].push(q);
+    bySeg.forEach(function (qs, si) {
+      var a = win[si][0], step = (win[si][1] - a) / qs.length;
+      qs.forEach(function (q, j) { QT[q] = [a + j * step, Math.max(1.6 * step, 0.3)]; });
+    });
+    flowers.forEach(function (f) { f._t = [1e9, 0]; });
+    D.bunches.forEach(function (b) { var t = QT[b.q], f = flowers[b.f]; f._t[0] = Math.min(f._t[0], t[0]); f._t[1] = Math.max(f._t[1], t[0] + t[1]); });
   }
-  function growth(f, tt) { var s = sched(f); return clamp((tt - s[0]) / s[1]); }
+  function growth(f, tt) { return clamp((tt - f._t[0]) / (f._t[1] - f._t[0])); }
   function segAt(tt) { for (var i = 0; i < SEG.length; i++) if (tt < SEG[i][1]) return i; return SEG.length - 1; }
   function focusW(tt) {
     var s = SEG[3]; if (tt <= s[0] || tt >= s[1]) return 0;
@@ -94,7 +104,7 @@
   // ---------- language ----------
   var lang = 'en';
   try { lang = localStorage.getItem('tidings-lang') || ''; } catch (e) {}
-  if (lang !== 'en' && lang !== 'zh') lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+  if (lang !== 'en' && lang !== 'zh') lang = 'en';                 // English unless the viewer chose Chinese
   var qm = /[?&]lang=(en|zh)/.exec(location.search); if (qm) lang = qm[1];
   function L() { return I18N[lang]; }
   function applyLang() {
@@ -103,10 +113,12 @@
     document.title = d.docTitle;
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) { el.textContent = d[el.getAttribute('data-i18n')]; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-alt]'), function (el) { el.alt = d[el.getAttribute('data-i18n-alt')]; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-html]'), function (el) { el.innerHTML = d[el.getAttribute('data-i18n-html')]; });
     document.getElementById('mathBody').innerHTML = d.math.map(function (x) { return '<p>' + x + '</p>'; }).join('');
     playBtn.textContent = playing ? d.pause : (t >= T ? d.replay : d.play);
     labelDefs.forEach(function (x) { if (x.cls === 'band') x.el.textContent = d.band; });
     captionEl.textContent = ''; subEl.textContent = '';
+    document.dispatchEvent(new CustomEvent('tidings-lang'));
   }
   document.getElementById('lang').addEventListener('click', function () {
     lang = lang === 'en' ? 'zh' : 'en';
@@ -140,17 +152,11 @@
   }
 
   function build() {
-    flowers = D.flowers;
-    var rimsOf = {};
-    D.bunches.forEach(function (b, i) { if (b.c === 'rim') (rimsOf[b.f] = rimsOf[b.f] || []).push(i); });
-    var rank = {};
-    Object.keys(rimsOf).forEach(function (f) {
-      rimsOf[f].sort(function (a, b) { return D.bunches[a].o - D.bunches[b].o; }).forEach(function (i, j, arr) { rank[i] = [j, arr.length]; });
-    });
+    flowers = D.flowers; schedule();
     flowers.forEach(function (f, k) { f.view = flowerView(k); });
     D.bunches.forEach(function (b, i) {
       var f = flowers[b.f], bob = b.c === 'five';
-      var col = bob ? cyc(PINKS, (f.n - 1) / 32) : cyc(f.step === 1 ? VIOLETS : BLUES, Math.atan2(f.c[1], f.c[0]) / Math.PI);
+      var col = bob ? cyc(PINKS, (f.ord - 1) / 32) : cyc(f.step === 1 ? VIOLETS : BLUES, Math.atan2(f.c[1], f.c[0]) / Math.PI);
       if (b.c === 'star') col.offsetHSL(0, 0, 0.03);
       var mat = Yarn.material(col, TEX);
       var y = Yarn.bunch(b, f.view.n, i);
@@ -158,12 +164,12 @@
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.visible = false; world.add(mesh);
       var mid = vec(b.p[Math.floor(b.p.length / 2)]);
-      objs.push({ mesh: mesh, mat: mat, f: b.f, c: b.c, rank: rank[i], last: -1, base: col, mid: mid, steps: y.steps });
+      objs.push({ mesh: mesh, mat: mat, f: b.f, c: b.c, last: -1, base: col, mid: mid, steps: y.steps });
     });
 
     var sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.Float32BufferAttribute(D.surface, 3)); sg.computeVertexNormals();
-    surf = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x9fb3c8, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false }));
+    surf = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0xc8d6df, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false }));
     world.add(surf);
     dbl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(D.double.map(vec)),
       new THREE.LineBasicMaterial({ color: GOLD, transparent: true, opacity: 0.9 }));
@@ -182,8 +188,8 @@
 
     labelDefs = [
       { k: F.flower, text: '9', cls: 'new' },
-      { k: F.meets[0], text: String(flowers[F.meets[0]].n), cls: 'old' },
-      { k: F.meets[1], text: String(flowers[F.meets[1]].n), cls: 'old' },
+      { k: F.meets[0], text: String(flowers[F.meets[0]].ord), cls: 'old' },
+      { k: F.meets[1], text: String(flowers[F.meets[1]].ord), cls: 'old' },
       { k: F.band[0], text: L().band, cls: 'band' },
       { k: F.band[1], text: L().band, cls: 'band' }
     ];
@@ -195,7 +201,7 @@
   // the flower the camera follows: the latest one that has started
   function currentFlower(tt) {
     var best = -1, bs = -1;
-    flowers.forEach(function (f, k) { var s = sched(f)[0]; if (s <= tt + 0.6 && s > bs) { bs = s; best = k; } });
+    flowers.forEach(function (f, k) { var s = f._t[0]; if (s <= tt + 0.6 && s > bs) { bs = s; best = k; } });
     return best;
   }
 
@@ -271,9 +277,7 @@
     var cam = camera.position, dF = cam.distanceTo(focusPt), toF = focusPt.clone().sub(cam).normalize();
     var cut = si === 3 && autoCam, tmp = new V3(), sm = dt ? 1 - Math.exp(-dt * 3) : 1;
     for (var i = 0; i < objs.length; i++) {
-      var o = objs[i], f = flowers[o.f], g = growth(f, tt), fr;
-      if (o.c === 'rim') { var j = o.rank[0], n = o.rank[1]; fr = clamp((g - 0.45 - 0.5 * j / n) / (1.1 / n + 0.02)); }
-      else fr = f.step === 2 ? g : clamp(g / 0.45);
+      var o = objs[i], f = flowers[o.f], g = growth(f, tt), qt = QT[D.bunches[i].q], fr = clamp((tt - qt[0]) / qt[1]);
       var cnt = o.steps[Math.round(fr * GM)];
       if (cnt !== o.last) { o.mesh.geometry.setDrawRange(0, cnt); o.mesh.visible = cnt > 0; o.last = cnt; }
       if (!o.mesh.visible) continue;
@@ -289,7 +293,7 @@
       o.mat.opacity = o.op; o.mat.depthWrite = o.op > 0.6; o.mesh.castShadow = o.op > 0.5;
       o.mat.color.copy(o.base).lerp(GREY, 0.8 * dim);
       if (petalSet[i]) { o.mat.color.lerp(GOLD, w); o.mat.emissive.copy(GOLD).multiplyScalar(0.55 * w); }
-      else if (f.step === 3 && f.n === 9) o.mat.emissive.copy(GOLD).multiplyScalar(0.05 * w);
+      else if (f.step === 3 && f.ord === 9) o.mat.emissive.copy(GOLD).multiplyScalar(0.05 * w);
       else if (g > 0 && g < 1 && f.step !== 2) o.mat.emissive.setRGB(0.05, 0.06, 0.09);   // the flower being worked
       else o.mat.emissive.setRGB(0, 0, 0);
     }
@@ -360,6 +364,12 @@
     el.addEventListener('click', function () { var k = +el.getAttribute('data-seg'); jump(SEG[k][0] + 0.001, true); });
   });
   document.getElementById('rate').addEventListener('change', function (e) { rate = +e.target.value; });
+  // links elsewhere on the page (data-seg-jump="3") bring the viewer back here and open that step
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-seg-jump]'); if (!a) return;
+    e.preventDefault(); viewer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var k = +a.getAttribute('data-seg-jump'); jump(SEG[k][0] + 0.001, true);
+  });
   controls.addEventListener('start', function () { userMoved = true; });
   document.getElementById('tSurf').addEventListener('change', function (e) { if (surf) surf.visible = e.target.checked; });
   document.getElementById('tDbl').addEventListener('change', function (e) { if (dbl) dbl.visible = e.target.checked; });

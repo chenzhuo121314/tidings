@@ -64,6 +64,7 @@ window.Yarn = (function () {
   // P: thread centre points; RN: reference normals; K: growth key per point (0..1);
   // tone: brightness per point; C: optional bundle centre per point (inward faces darken); RS: optional radius scale
   Builder.prototype.tube = function (P, RN, K, tone, C, RS) {
+    if (this.rev) K = K.map(function (k) { return 1 - k; });       // grows from the other end
     var n = P.length, s = 0, base = this.nv, T = new V3(), N = new V3(), B = new V3(), d = new V3(), out = new V3();
     for (var i = 0; i < n; i++) {
       T.copy(P[Math.min(i + 1, n - 1)]).sub(P[Math.max(i - 1, 0)]).normalize();
@@ -191,8 +192,10 @@ window.Yarn = (function () {
   }
 
   // b: one bunch from TIDINGS_DATA; front: the side a bobble bulges to; seed: any integer
+  // b.rv: the bunch was worked from the end its centre line finishes at, so it grows from there
   function bunch(b, front, seed) {
     var Bd = new Builder(), ax = new Axis(b), r = rng(seed + 1);
+    Bd.rev = !!b.rv;
     if (b.c === 'five') bobble(Bd, ax, front, r); else jasmine(Bd, ax, r);
     return Bd.geometry();
   }
