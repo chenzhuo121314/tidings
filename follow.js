@@ -41,7 +41,7 @@
   function X(p) { return (p[0] + LM / 2 + EXT) * sc; }
   function Y(p) { return (H / 2 - p[1]) * sc + 10; }
 
-  var t = 0, playing = false, last = 0, acc = 0, speed = 2;
+  var t = 0, playing = false, last = 0, acc = 0, speed = 6;
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hc); g.lineCap = 'round';
     var s = steps[t], now = {}, slip = {};

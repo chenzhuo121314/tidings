@@ -158,9 +158,10 @@
     parts.forEach(function (pt) { pt.mesh = surface(NS, pt.k1 - pt.k0, mat); groups[pt.band].add(pt.mesh); });
     var rims = [0, 1].map(function (band) { return [Q, 3 * Q].map(function (k) { var m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new V3(), new V3(1, 0, 0)]), 2, 0.07, 8), yarnMat()); groups[band].add(m); return { k: k, m: m, rim: 1 }; }); });
     var mids = [[0, NT], [MID]].map(function (ks, band) { return ks.map(function (k) { var m = tube([new V3(), new V3(1, 0, 0)], 0.075, band ? GREY : WHITE); groups[band].add(m); return { k: k, m: m }; }); });
-    var outlines = [0, 1].map(function () { var m = tube([new V3(), new V3(1, 0, 0)], 0.045, hex('#d9d2c8')); S.scene.add(m); return m; });
+    // the figure eight at the two faces of the cut, as two halves: each half belongs to its band and moves with it
+    var outlines = [0, 1].map(function () { return [0, 1].map(function (band) { var m = tube([new V3(), new V3(1, 0, 0)], 0.045, hex('#d9d2c8')); groups[band].add(m); return m; }); });
 
-    var p = 0, goal = 0, cut = true, shownCut = -1, shownP = -1;
+    var p = 0, goal = 0, cut = false, shownCut = -1, shownP = -1;
     var CUT = 0.16, CUT0 = -0.27 * LM;                         // the slice cut away (fraction of the round), facing the camera
     function build() {
       var s0 = cut ? CUT0 + CUT * LM : 0, span = cut ? LM * (1 - CUT) : LM, tmp = new V3();
@@ -179,8 +180,14 @@
       mids.forEach(function (ms) { ms.forEach(function (L) { line(L); }); });
       // the figure eight at the two faces of the cut
       [s0 + 1e-3, s0 + span - 1e-3].forEach(function (s, j) {
-        var pts = []; for (var k = 0; k <= NT; k += 2) pts.push(place(s, k, new V3()));
-        setTube(outlines[j], pts, 0.065, false); outlines[j].visible = cut;
+        var ks = [[], []], k;
+        for (k = 3 * Q; k <= NT; k += 2) ks[0].push(k);          // deep band: |tau| > H/4, through the crossing point
+        for (k = 2; k <= Q; k += 2) ks[0].push(k);
+        for (k = Q; k <= 3 * Q; k += 2) ks[1].push(k);           // pale band
+        ks.forEach(function (list, band) {
+          setTube(outlines[j][band], list.map(function (kk) { return place(s, kk, new V3()); }), 0.065, false);
+          outlines[j][band].visible = cut;
+        });
       });
       shownCut = cut;
     }
@@ -190,7 +197,6 @@
       // step back while the bands are apart so both stay in the frame
       var off = S.camera.position.clone().sub(S.controls.target);
       S.camera.position.copy(S.controls.target).addScaledVector(off.normalize(), CAM.length() * (1 + 0.42 * (1 - ease(p))));
-      outlines.forEach(function (o) { o.visible = cut && p > 0.98; });
       var c = GREY.clone().lerp(WHITE, ease((p - 0.85) / 0.15));      // once joined, one white circle
       mids[1].forEach(function (L) { L.m.material.color.copy(c); L.m.material.emissive.copy(c); });
       shownP = p;

@@ -244,6 +244,9 @@ footer { max-width: var(--wrap); margin: 72px auto 0; padding: 28px 16px 56px; c
   .stitches { grid-template-columns: 1fr; }
   .step-caps { grid-template-columns: 1fr; gap: 4px; }
   .mstep { grid-template-columns: minmax(0, 1fr); }
-  .sc-skel { width: 40%; }
-  .sc-skel p { font-size: .75rem; }
+  .sc-skel { position: static; width: 100%; display: grid; grid-template-columns: 56% 1fr; gap: 12px; align-items: center; margin-top: 10px; }
+  .sc-skel canvas { background: #1a1715; border: 1px solid var(--line); }
+  .sc-main { container-type: inline-size; }
+  .sc-pause { bottom: auto; top: calc(56.25cqw - 46px); left: 12px; }
+  .sc-skel p { margin: 0; text-align: left; font-size: .9rem; }
 }
