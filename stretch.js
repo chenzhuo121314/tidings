@@ -112,69 +112,226 @@
     for (i = n - 1; i >= 0; i--) { var s = M[i][n]; for (c = i + 1; c < n; c++) s -= M[i][c] * x[c]; x[i] = s / M[i][i]; }
     return x;
   }
-  // the nearest allowed motion to the requested one
-  function project(want) {
-    var th = want.map(function (x, c) { return fixed[c] ? 0 : x; });
-    for (var it = 0; it < 8; it++) {
-      var F = residual(th), err = 0; F.forEach(function (x) { err = Math.max(err, Math.abs(x)); });
-      if (err < 1e-10) break;
-      var J = jacobian(th), m = F.length;
-      var JJ = []; for (var i = 0; i < m; i++) { JJ.push([]); for (var j = 0; j < m; j++) { var s = i === j ? 1e-9 : 0; for (var c = 0; c < NC; c++) s += J[i][c] * J[j][c]; JJ[i].push(s); } }
+  function maxAbs(F) { var e = 0; F.forEach(function (x) { e = Math.max(e, Math.abs(x)); }); return e; }
+  // Newton steps back onto the closing equations, starting from th (a warm start keeps the motion smooth)
+  function correct(th) {
+    th = th.map(function (x, c) { return fixed[c] ? 0 : x; });
+    for (var it = 0; it < 12; it++) {
+      var F = residual(th); if (maxAbs(F) < 1e-11) break;
+      var J = jacobian(th), m = F.length, JJ = [], tr = 0, i, j, c;
+      for (i = 0; i < m; i++) { JJ.push([]); for (j = 0; j < m; j++) { var s = 0; for (c = 0; c < NC; c++) s += J[i][c] * J[j][c]; JJ[i].push(s); } tr += JJ[i][i]; }
+      for (i = 0; i < m; i++) JJ[i][i] += 1e-9 * tr / m + 1e-14;
       var y = solve(JJ, F);
       for (c = 0; c < NC; c++) { var dc = 0; for (i = 0; i < m; i++) dc += J[i][c] * y[i]; th[c] -= dc; }
     }
     return th;
   }
 
-  // positions: walk out from the middle, adding each edge's turned vector
+  // positions: walk out from the middle, adding each edge's turned vector (the walk is the same every time)
   var adj = P.map(function () { return []; });
   E.forEach(function (e, i) { adj[e.u].push(i); adj[e.v].push(i); });
   var root = 0, bd = 1e9;
   P.forEach(function (p, i) { var d = p[0] * p[0] + p[1] * p[1]; if (d < bd && adj[i].length) { bd = d; root = i; } });
-  var Q = P.map(function (p) { return [p[0], p[1]]; }), mainV = {};
-  E.forEach(function (e) { if (e.main) { mainV[e.u] = 1; mainV[e.v] = 1; } });
-  var c0 = [0, 0], nm = 0; Object.keys(mainV).forEach(function (i) { c0[0] += P[i][0]; c0[1] += P[i][1]; nm++; }); c0 = [c0[0] / nm, c0[1] / nm];
-  var VEC = E.map(function () { return [0, 0]; });
-  function layout(th) {
-    E.forEach(function (e, i) { vec(e, th, VEC[i]); });
-    var seen = new Uint8Array(P.length), queue = [root], h = 0; seen[root] = 1; Q[root] = [0, 0];
+  var ORDER = [], PE = new Int32Array(P.length).fill(-1), PS = new Int8Array(P.length);
+  (function () {
+    var seen = new Uint8Array(P.length), queue = [root], h = 0; seen[root] = 1;
     while (h < queue.length) {
       var u = queue[h++];
       adj[u].forEach(function (i) {
         var e = E[i], v = e.u === u ? e.v : e.u; if (seen[v]) return; seen[v] = 1;
-        var s = e.u === u ? 1 : -1; Q[v] = [Q[u][0] + s * VEC[i][0], Q[u][1] + s * VEC[i][1]]; queue.push(v);
+        PE[v] = i; PS[v] = e.u === u ? 1 : -1; ORDER.push(v); queue.push(v);
       });
     }
-    var c = [0, 0]; Object.keys(mainV).forEach(function (i) { c[0] += Q[i][0] / nm; c[1] += Q[i][1] / nm; });
+  })();
+  function parentOf(v) { var e = E[PE[v]]; return e.u === v ? e.v : e.u; }
+  var Q = P.map(function (p) { return [p[0], p[1]]; }), mainV = {};
+  E.forEach(function (e) { if (e.main) { mainV[e.u] = 1; mainV[e.v] = 1; } });
+  var MV = Object.keys(mainV).map(Number), nm = MV.length, c0 = [0, 0];
+  MV.forEach(function (i) { c0[0] += P[i][0] / nm; c0[1] += P[i][1] / nm; });
+  var VEC = E.map(function () { return [0, 0]; });
+  function layout(th) {
+    E.forEach(function (e, i) { vec(e, th, VEC[i]); });
+    Q[root] = [0, 0];
+    ORDER.forEach(function (v) { var u = parentOf(v), w = VEC[PE[v]], s = PS[v]; Q[v] = [Q[u][0] + s * w[0], Q[u][1] + s * w[1]]; });
+    var c = [0, 0]; MV.forEach(function (i) { c[0] += Q[i][0] / nm; c[1] += Q[i][1] / nm; });
     Q.forEach(function (q) { q[0] += c0[0] - c[0]; q[1] += c0[1] - c[1]; });     // keep the strip where it was
+  }
+
+  // the round and the height: the glide (x, y) -> (x + a, -y + b) and the translation (x, y) -> (x, y + h)
+  function near(x, y, ok) { var b = -1, bd = 1e9; P.forEach(function (p, i) { var d = Math.hypot(p[0] - x, p[1] - y); if (d < bd && ok(i)) { bd = d; b = i; } }); return b; }
+  var gImg = function (i) { var p = P[i]; return vid[key([p[0] + LM, -p[1] - H])]; };
+  var tImg = function (i) { var p = P[i]; return vid[key([p[0], p[1] + H])]; };
+  var V0 = near(-LM / 2, -H / 4, function (i) { return gImg(i) !== undefined && adj[i].length; }), V1 = gImg(V0);
+  var V2 = near(0, -H / 2, function (i) { return tImg(i) !== undefined && adj[i].length; }), V3 = tImg(V2);
+  function periods() { return { a: Q[V1][0] - Q[V0][0], b: Q[V1][1] + Q[V0][1], h: Q[V3][1] - Q[V2][1] }; }
+  function pathTerms(v) { var out = []; while (v !== root) { out.push([PE[v], PS[v]]); v = parentOf(v); } return out; }
+  var A_TERMS = pathTerms(V1).map(function (t) { return [t[0], t[1]]; }).concat(pathTerms(V0).map(function (t) { return [t[0], -t[1]]; }));
+  function gradA(th, gr) {                          // d a / d th
+    A_TERMS.forEach(function (t) {
+      var e = E[t[0]], d = DK[e.k], c = chainOfK[e.k]; if (fixed[c]) return;
+      var an = sK[e.k] * th[c]; gr[c] += t[1] * sK[e.k] * (-Math.sin(an) * d[0] - Math.cos(an) * d[1]);
+    });
+  }
+
+  // the corners of every face in the bright strip; a corner's angle is linear in the chain angles
+  var PHI = 30 * Math.PI / 180, corners = [];
+  var rot = function (e) { return (e.r ? -1 : 1) * sK[e.k]; };      // how a drawn edge turns per unit of its chain's angle
+  var ccw = function (u, w) { var t = Math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]); return t < 0 ? t + 2 * Math.PI : t; };
+  faces.forEach(function (f) {
+    if (!f.main) return;
+    var n = f.ids.length, area = 0, j;
+    for (j = 0; j < n; j++) { var p = P[f.ids[j]], q = P[f.ids[(j + 1) % n]]; area += p[0] * q[1] - p[1] * q[0]; }
+    var ori = area > 0 ? 1 : -1;
+    for (j = 0; j < n; j++) {
+      var v = P[f.ids[j]], nx = P[f.ids[(j + 1) % n]], pv = P[f.ids[(j + n - 1) % n]];
+      var u = [nx[0] - v[0], nx[1] - v[1]], w = [pv[0] - v[0], pv[1] - v[1]];
+      var eu = E[f.es[j]], ew = E[f.es[(j + n - 1) % n]];
+      corners.push({ phi0: ori > 0 ? ccw(u, w) : ccw(w, u), max: n === 4 ? Math.PI - PHI : 2 * Math.PI - PHI,
+                     terms: [[chainOfK[ew.k], ori * rot(ew)], [chainOfK[eu.k], -ori * rot(eu)]] });
+    }
+  });
+  function cornerAngle(cn, th) { return cn.phi0 + cn.terms[0][1] * th[cn.terms[0][0]] + cn.terms[1][1] * th[cn.terms[1][0]]; }
+  function minCorner(th) { var m = 9; corners.forEach(function (cn) { m = Math.min(m, cornerAngle(cn, th), cn.max + PHI - cornerAngle(cn, th)); }); return m; }
+
+  // the widest pattern: push the round up, keep every corner within [30 deg, 180 deg - 30 deg] and every opening closed
+  function widest() {
+    var th = new Array(NC).fill(0);
+    for (var it = 0; it < 900; it++) {
+      var gr = new Array(NC).fill(0), c, nrm = 0; gradA(th, gr);
+      for (c = 0; c < NC; c++) nrm += gr[c] * gr[c];
+      var step = 0.02 / Math.sqrt(nrm + 1e-12) * (it < 600 ? 1 : (900 - it) / 300);
+      for (c = 0; c < NC; c++) if (!fixed[c]) th[c] += step * gr[c];
+      for (var sw = 0; sw < 30; sw++) {             // corners back within their limits
+        var moved = false;
+        corners.forEach(function (cn) {
+          var a = cornerAngle(cn, th), v = a < PHI ? PHI - a : a > cn.max ? cn.max - a : 0; if (!v) return;
+          var t0 = cn.terms[0], t1 = cn.terms[1], n2 = (t0[0] === t1[0] ? (t0[1] + t1[1]) * (t0[1] + t1[1]) : 2); if (n2 < 1e-9) return;
+          if (t0[0] === t1[0]) th[t0[0]] += v * (t0[1] + t1[1]) / n2;
+          else { th[t0[0]] += v * t0[1] / n2; th[t1[0]] += v * t1[1] / n2; }
+          moved = true;
+        });
+        if (!moved) break;
+      }
+      th = correct(th);
+    }
+    return th;
+  }
+
+  // the inner opening of a simple model of the cowl: the figure-eight section (arc length h) turns half a round
+  // while it goes once round a circle of length a; the opening is the circle's radius minus the eight's reach
+  var NT = 160, MID = NT / 2;
+  var LEM = (function () {
+    var cf = function (t) { var s = Math.sin(t), k = Math.cos(t); return [(s + s * k) / Math.SQRT2, (-s + s * k) / Math.SQRT2]; };
+    var M = 4000, Lc = [0], p = cf(0), i, j = 0;
+    for (i = 1; i <= M; i++) { var q = cf(Math.PI * i / M); Lc.push(Lc[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])); p = q; }
+    var s = (H / 2) / Lc[M], half = [];
+    for (i = 0; i <= MID; i++) {
+      var u = i / MID * Lc[M]; while (j < M - 1 && Lc[j + 1] < u) j++;
+      var f = (u - Lc[j]) / (Lc[j + 1] - Lc[j]), xy = cf(Math.PI * (j + f) / M); half.push([s * xy[0], s * xy[1]]);
+    }
+    return half.slice(1).reverse().map(function (q) { return [-q[0], -q[1]]; }).concat(half);
+  })();
+  var REACH = 0; LEM.forEach(function (q) { REACH = Math.max(REACH, Math.hypot(q[0], q[1])); });
+  function opening(pr) { return 2 * (pr.a / (2 * Math.PI) - REACH * pr.h / H); }     // in bunch lengths; shown as a ratio
+  function place(x, tau, pr, out) {
+    var kf = ((MID + tau / pr.h * NT) % NT + NT) % NT, k = Math.floor(kf), f = kf - k, sc = pr.h / H;
+    var A = (LEM[k][0] + (LEM[k + 1][0] - LEM[k][0]) * f) * sc, B = (LEM[k][1] + (LEM[k + 1][1] - LEM[k][1]) * f) * sc;
+    var th = 2 * Math.PI * x / pr.a, ph = Math.PI * x / pr.a + Math.PI / 2, rr = pr.a / (2 * Math.PI) + A * Math.sin(ph) + B * Math.cos(ph);
+    out[0] = rr * Math.cos(th); out[1] = rr * Math.sin(th); out[2] = A * Math.cos(ph) - B * Math.sin(ph); return out;
   }
 
   // which way each chain looks in the bright strip, and its direction family (four directions in this pattern)
   var look = new Array(NC).fill(0), fam = new Array(NC).fill(-1);
   E.forEach(function (e) {
     if (!e.main) return; var c = chainOfK[e.k]; if (look[c]) return;
-    look[c] = (e.r ? -1 : 1) * sK[e.k];
+    look[c] = rot(e);
     var d = DK[e.k], a = Math.atan2(e.r ? -d[1] : d[1], d[0]); a = ((a % Math.PI) + Math.PI) % Math.PI;
     fam[c] = Math.round(a / (Math.PI / 4)) % 4;
   });
   var wave = []; for (var c = 0; c < NC; c++) wave.push({ ph: Math.random() * 6.28, rate: 0.5 + Math.random() * 0.6 });
+  var PAL = window.TIDINGS_PALETTE;                // the flat pattern's colours and strokes
 
-  var COL = function (k) { var f = D.flowers[D.bunches[k].f]; return f.step === 1 ? [111, 160, 226] : f.step === 2 ? [190, 84, 70] : [196, 228, 240]; };
+  // ---------- the model of the cowl beside the pattern ----------
+  var cowl = null, cv3 = document.getElementById('mvCowl');
+  var MAINE = E.filter(function (e) { return e.main; });
+  if (cv3 && window.THREE) (function () {
+    var renderer = new THREE.WebGLRenderer({ canvas: cv3, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setClearColor(0x1a1715); renderer.outputEncoding = THREE.sRGBEncoding;
+    var scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 200); camera.up.set(0, 0, 1);
+    camera.position.set(-7, -16.5, 11); var controls = new THREE.OrbitControls(camera, cv3);
+    controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enableZoom = false;
+    // each bunch as a thin square prism, flat-coloured like a stroke, with a slightly larger dark prism behind it
+    // (only its back faces are drawn) as the thin dark outline of the flat pattern
+    var NE = MAINE.length, pos = new Float32Array(NE * 8 * 3), pos2 = new Float32Array(NE * 8 * 3), col = new Float32Array(NE * 8 * 3), idx = [];
+    var RAD = MAINE.map(function (e) { return 0.4 * PAL.width(e.k); });
+    MAINE.forEach(function (e, i) {
+      var c = PAL.bunch(e.k).map(function (x) { return Math.pow(x / 255, 2.2); });
+      for (var j = 0; j < 8; j++) col.set(c, (i * 8 + j) * 3);
+      var o = i * 8;
+      for (j = 0; j < 4; j++) { var a = o + j, b = o + (j + 1) % 4; idx.push(a, b, a + 4, b, b + 4, a + 4); }
+    });
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
+    scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    var geo2 = new THREE.BufferGeometry(); geo2.setAttribute('position', new THREE.BufferAttribute(pos2, 3)); geo2.setIndex(idx);
+    var dk = PAL.DARK.map(function (x) { return Math.pow(x / 255, 2.2); });
+    scene.add(new THREE.Mesh(geo2, new THREE.MeshBasicMaterial({ color: new THREE.Color(dk[0], dk[1], dk[2]), side: THREE.BackSide,
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 })));      // behind every coloured prism: joints merge
+    var visible = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(cv3);
+    function resize3() { var w = cv3.clientWidth, h = cv3.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    window.addEventListener('resize', resize3); resize3();
+    var A = [0, 0, 0], B = [0, 0, 0];
+    cowl = {
+      update: function (pr) {
+        var x0 = Q[V0][0] - P[V0][0];
+        MAINE.forEach(function (e, i) {
+          place(Q[e.u][0] - x0, Q[e.u][1] - pr.b / 2, pr, A); place(Q[e.v][0] - x0, Q[e.v][1] - pr.b / 2, pr, B);
+          var d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(d[0], d[1], d[2]) || 1; d = d.map(function (x) { return x / L; });
+          var r = [A[0], A[1], 0], rl = Math.hypot(r[0], r[1]) || 1; r = [r[0] / rl, r[1] / rl, 0];
+          var u1 = [d[1] * r[2] - d[2] * r[1], d[2] * r[0] - d[0] * r[2], d[0] * r[1] - d[1] * r[0]], l1 = Math.hypot(u1[0], u1[1], u1[2]) || 1;
+          u1 = u1.map(function (x) { return x / l1; });
+          var u2 = [d[1] * u1[2] - d[2] * u1[1], d[2] * u1[0] - d[0] * u1[2], d[0] * u1[1] - d[1] * u1[0]];
+          var dirs = [u1, u2, u1.map(function (x) { return -x; }), u2.map(function (x) { return -x; })];
+          [[pos, RAD[i]], [pos2, RAD[i] + PAL.OUTLINE / 2]].forEach(function (pr2) {
+            var arr = pr2[0], rr = pr2[1];
+            for (var j = 0; j < 4; j++) for (var q = 0; q < 3; q++) {
+              arr[(i * 8 + j) * 3 + q] = A[q] + dirs[j][q] * rr - d[q] * (arr === pos2 ? PAL.OUTLINE / 2 : 0);
+              arr[(i * 8 + 4 + j) * 3 + q] = B[q] + dirs[j][q] * rr + d[q] * (arr === pos2 ? PAL.OUTLINE / 2 : 0);
+            }
+          });
+        });
+        geo.attributes.position.needsUpdate = true; geo.computeBoundingSphere();
+        geo2.attributes.position.needsUpdate = true; geo2.computeBoundingSphere();
+      },
+      frame: function () { if (!visible) return; controls.update(); renderer.render(scene, camera); }
+    };
+  })();
+
   var W, Hc, dpr, sc;
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2); W = cv.clientWidth; Hc = cv.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr); sc = Math.min(W / (2 * MX), Hc / (2 * MY)); draw();
   }
   var S = function (p) { return [W / 2 + p[0] * sc, Hc / 2 - p[1] * sc]; };
-  var state = { lean: 0, sel: null, selOff: 0, sway: false, time: 0 };
+  var state = { lean: 0, sel: null, selOff: 0, sway: false, time: 0, wide: 0 };
+  var TH_MAX = null, thPrev = new Array(NC).fill(0), wantPrev = new Array(NC).fill(0), D0 = null, DMAX = null;
+  var info = document.getElementById('shearInfo');
+  function L() { return I18N[/^zh/.test(document.documentElement.lang) ? 'zh' : 'en']; }
   function draw() {
     var want = [];
     for (var c = 0; c < NC; c++) {
-      var a = (fam[c] === 2 ? state.lean * look[c] : 0) + (c === state.sel ? state.selOff * look[c] : 0);
+      var a = (TH_MAX ? state.wide * TH_MAX[c] : 0) + (fam[c] === 2 ? state.lean * look[c] : 0) + (c === state.sel ? state.selOff * look[c] : 0);
       if (state.sway) a += 0.24 * Math.sin(state.time * wave[c].rate + wave[c].ph);
       want.push(a);
     }
-    layout(project(want));
+    var th = correct(thPrev.map(function (x, c) { return x + want[c] - wantPrev[c]; }));
+    if (maxAbs(residual(th)) > 1e-7) th = correct(want);           // lost the thread: start again from the request
+    thPrev = th; wantPrev = want;
+    layout(th);
+    var pr = periods();
+    if (cowl) cowl.update(pr);
+    if (info && D0 !== null) info.textContent = L().shInfo(opening(pr), D0, DMAX);
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hc); g.lineCap = 'round'; g.lineJoin = 'round';
     faces.forEach(function (f) {
       if (!f.show) return;
@@ -182,14 +339,17 @@
       g.fillStyle = hit ? 'rgba(229,160,147,' + (f.main ? 0.24 : 0.1) + ')' : 'rgba(244,236,226,' + (f.main ? 0.05 : 0.015) + ')';
       g.beginPath(); f.ids.forEach(function (u, j) { var p = S(Q[u]); g[j ? 'lineTo' : 'moveTo'](p[0], p[1]); }); g.closePath(); g.fill();
     });
-    var lw = Math.max(1.1, sc * 0.085);
-    [false, true].forEach(function (pass) {
-      E.forEach(function (e) {
-        if (!e.show || e.main !== pass) return;
-        var a = S(Q[e.u]), b = S(Q[e.v]), on = state.sel !== null && chainOfK[e.k] === state.sel;
-        g.strokeStyle = on ? (pass ? '#ffffff' : 'rgba(255,255,255,.4)') : 'rgba(' + COL(e.k) + ',' + (pass ? 0.95 : 0.28) + ')';
-        g.lineWidth = on ? lw * 1.4 : pass ? lw : lw * 0.8;
-        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+    var pad = Math.max(1, sc * PAL.OUTLINE);
+    [false, true].forEach(function (mainPass) {       // the faint copies first, then the strip itself
+      [0, 1].forEach(function (pass) {                // the dark strokes, then the coloured ones
+        E.forEach(function (e) {
+          if (!e.show || e.main !== mainPass) return;
+          var a = S(Q[e.u]), b = S(Q[e.v]), on = state.sel !== null && chainOfK[e.k] === state.sel;
+          var w = Math.max(1.1, sc * PAL.width(e.k)) * (on ? 1.3 : mainPass ? 1 : 0.85), al = mainPass ? 1 : 0.3, c = on ? [255, 255, 255] : PAL.bunch(e.k);
+          if (!pass) { c = PAL.DARK; w += pad; al = mainPass ? 0.85 : 0.25; }
+          g.strokeStyle = 'rgba(' + c + ',' + al + ')'; g.lineWidth = w;
+          g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+        });
       });
     });
   }
@@ -204,21 +364,36 @@
     });
     if (best && bdist < 14) { state.sel = chainOfK[best.k]; state.selOff = 0; document.getElementById('shearOne').value = 0; draw(); }
   });
+  var wideEl = document.getElementById('shearWide');
+  wideEl.addEventListener('input', function (e) { state.wide = +e.target.value / 100; draw(); });
   document.getElementById('shearLean').addEventListener('input', function (e) { state.lean = +e.target.value * Math.PI / 180; draw(); });
   document.getElementById('shearOne').addEventListener('input', function (e) { if (state.sel === null) return; state.selOff = +e.target.value * Math.PI / 180; draw(); });
   document.getElementById('shearReset').addEventListener('click', function () {
-    state = { lean: 0, sel: null, selOff: 0, sway: false, time: 0 };
-    document.getElementById('shearLean').value = 0; document.getElementById('shearOne').value = 0; setSway(); draw();
+    state = { lean: 0, sel: null, selOff: 0, sway: false, time: 0, wide: 0 };
+    thPrev = new Array(NC).fill(0); wantPrev = new Array(NC).fill(0);
+    ['shearLean', 'shearOne', 'shearWide'].forEach(function (id) { document.getElementById(id).value = 0; }); setSway(); draw();
   });
   var swayBtn = document.getElementById('shearSway');
   function setSway() { swayBtn.classList.toggle('on', state.sway); }
   swayBtn.addEventListener('click', function () { state.sway = !state.sway; setSway(); });
+  document.addEventListener('tidings-lang', function () { draw(); });
   var last = 0, visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(cv);
   function frame(now) {
     var dt = last ? (now - last) / 1000 : 0; last = now;
     if (state.sway && visible) { state.time += dt; draw(); }
+    if (cowl) cowl.frame();
     requestAnimationFrame(frame);
   }
   window.addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
+  // the widest pattern takes a moment to find; the slider waits for it
+  wideEl.disabled = true;
+  setTimeout(function () {
+    TH_MAX = widest();
+    layout(TH_MAX); DMAX = opening(periods());
+    layout(new Array(NC).fill(0)); D0 = opening(periods());
+    window.TIDINGS_WIDE = { d0: D0, dmax: DMAX, minCorner: minCorner(TH_MAX) * 180 / Math.PI, err: maxAbs(residual(TH_MAX)),
+      a0: LM, amax: (layout(TH_MAX), periods().a), hmax: periods().h, h0: H };
+    wideEl.disabled = false; draw();
+  }, 30);
 })();

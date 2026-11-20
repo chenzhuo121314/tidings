@@ -204,6 +204,12 @@ html[lang^="zh"] .follow h3 { font-family: var(--zh-serif); font-size: 1.35rem; 
 /* the mathematics: text beside its picture, then the details */
 .mstep { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr); gap: 20px 44px; align-items: center; margin: 44px 0; }
 .mstep.text-only { grid-template-columns: minmax(0, 1fr); }
+.mstep.stack { grid-template-columns: minmax(0, 1fr); }
+.mstep.stack .mtext p { max-width: 52em; }
+.shear-pair { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 12px; }
+.shear-flat { aspect-ratio: 2.1 / 1; }
+.shear-cowl { aspect-ratio: auto; }
+.shear-info { margin: 10px 0 0; font-size: .9rem; color: var(--soft); font-variant-numeric: tabular-nums; }
 .mtext h3, .deeper h3 { font-family: var(--serif); font-weight: 400; font-size: 1.6rem; margin: 0 0 10px; color: var(--fg); }
 html[lang^="zh"] .mtext h3, html[lang^="zh"] .deeper h3 { font-family: var(--zh-serif); font-size: 1.35rem; letter-spacing: .06em; }
 .mtext p { margin: 0; }
@@ -242,6 +248,8 @@ footer { max-width: var(--wrap); margin: 72px auto 0; padding: 28px 16px 56px; c
   .sub { font-size: .92rem; bottom: 8px; }
   .notes { grid-template-columns: 1fr; }
   .stitches { grid-template-columns: 1fr; }
+  .shear-pair { grid-template-columns: minmax(0, 1fr); }
+  .shear-cowl { aspect-ratio: 4 / 3; }
   .step-caps { grid-template-columns: 1fr; gap: 4px; }
   .mstep { grid-template-columns: minmax(0, 1fr); }
   .sc-skel { position: static; width: 100%; display: grid; grid-template-columns: 56% 1fr; gap: 12px; align-items: center; margin-top: 10px; }

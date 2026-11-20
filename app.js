@@ -50,14 +50,8 @@
 
   // ---------- colours ----------
   var hex = function (h) { return new THREE.Color(h).convertSRGBToLinear(); };
-  var VIOLETS = [hex('#3f74a6'), hex('#4a6fb8'), hex('#3d7aa8'), hex('#5170b6')];   // first band: deep glacier blue
-  var BLUES = [hex('#a6d3e3'), hex('#b9dcef'), hex('#a2cfe0'), hex('#bdd3f2')];     // centre band: pale glacier blue
-  var PINKS = [hex('#a9483a'), hex('#c85f50'), hex('#e8988a'), hex('#c85f50')];
   var GOLD = hex('#f1c97a'), GREY = hex('#504843');
-  function cyc(stops, u) {
-    u = ((u % 1) + 1) % 1; var x = u * stops.length, i = Math.floor(x), f = x - i;
-    return stops[i].clone().lerp(stops[(i + 1) % stops.length], f);
-  }
+  var GOLD_L = GOLD.clone().convertSRGBToLinear(), GREY_L = GREY.clone().convertSRGBToLinear(), WHITE_L = new THREE.Color(1, 1, 1);
 
   // ---------- timeline ----------
   // segments: 0 band of eight, 1 rim, 2 centre 1-8, 3 flower 9 close-up, 4 flowers 10-16, 5 finished
@@ -133,8 +127,30 @@
   function autoOn() { return followBox.checked && !userMoved; }
 
   // ---------- geometry ----------
-  if (SMALL) Yarn.lowDetail();
-  var GM = Yarn.M, TEX = Yarn.textures(renderer.capabilities.getMaxAnisotropy());
+  // each bunch is drawn as a flat stroke lying in the surface along its path, as on the flat pattern, and grows
+  // from its start: a coloured ribbon across the path (tangent x surface normal) over a slightly wider dark one.
+  // The dark ribbons sit a little behind in depth, so where strokes overlap at a knot the colours merge and the
+  // dark shows only along the outer border. Unlit, round-ended at the knots.
+  var GM = 24, PAL = window.TIDINGS_PALETTE;
+  var DARK_L = new THREE.Color(PAL.DARK[0] / 255, PAL.DARK[1] / 255, PAL.DARK[2] / 255).convertSRGBToLinear();
+  function ribbon(pts, ns, half) {
+    var n = pts.length, pos = [], idx = [], t = new V3(), sd = new V3(), p = new V3();
+    for (var i = 0; i < n; i++) {
+      t.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+      sd.crossVectors(t, ns[i]).normalize().multiplyScalar(half);
+      p.copy(pts[i]).addScaledVector(t, i === 0 ? -half : i === n - 1 ? half : 0);   // close the joint at each knot
+      pos.push(p.x - sd.x, p.y - sd.y, p.z - sd.z, p.x + sd.x, p.y + sd.y, p.z + sd.z);
+      if (i < n - 1) { var a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    var geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+    return geo;
+  }
+  function ribbonBunch(b, k) {
+    var pts = b.p.map(vec), ns = b.n.map(vec); if (b.rv) { pts.reverse(); ns.reverse(); }
+    var half = PAL.width(k) / 2, steps = new Int32Array(GM + 1);
+    for (var m = 0; m <= GM; m++) steps[m] = Math.round(m / GM * (pts.length - 1)) * 6;
+    return { geo: ribbon(pts, ns, half), geoO: ribbon(pts, ns, half + PAL.OUTLINE / 2), steps: steps };
+  }
 
   var D, flowers, objs = [], focusSet = {}, petalSet = {}, surf, dbl, labelDefs = [];
   var t = 0, playing = false, last = 0, rate = 1;
@@ -155,16 +171,19 @@
     flowers = D.flowers; schedule();
     flowers.forEach(function (f, k) { f.view = flowerView(k); });
     D.bunches.forEach(function (b, i) {
-      var f = flowers[b.f], bob = b.c === 'five';
-      var col = bob ? cyc(PINKS, (f.ord - 1) / 32) : cyc(f.step === 1 ? VIOLETS : BLUES, Math.atan2(f.c[1], f.c[0]) / Math.PI);
-      if (b.c === 'star') col.offsetHSL(0, 0, 0.03);
-      var mat = Yarn.material(col, TEX);
-      var y = Yarn.bunch(b, f.view.n, i);
+      var f = flowers[b.f];
+      var pc = PAL.bunch(i), col = new THREE.Color(pc[0] / 255, pc[1] / 255, pc[2] / 255);
+      col.convertSRGBToLinear();                    // shown as the hex colour itself: unlit, no tone mapping
+      var mat = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide, transparent: true, toneMapped: false });
+      var y = ribbonBunch(b, i);
       var mesh = new THREE.Mesh(y.geo, mat);
       mesh.castShadow = mesh.receiveShadow = true;
       mesh.visible = false; world.add(mesh);
+      var matO = new THREE.MeshBasicMaterial({ color: DARK_L, side: THREE.DoubleSide, transparent: true, toneMapped: false,
+                                               polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 });
+      var out = new THREE.Mesh(y.geoO, matO); out.renderOrder = -1; out.visible = false; world.add(out);
       var mid = vec(b.p[Math.floor(b.p.length / 2)]);
-      objs.push({ mesh: mesh, mat: mat, f: b.f, c: b.c, last: -1, base: col, mid: mid, steps: y.steps });
+      objs.push({ mesh: mesh, mat: mat, out: out, matO: matO, f: b.f, c: b.c, last: -1, base: col, mid: mid, steps: y.steps });
     });
 
     var sg = new THREE.BufferGeometry();
@@ -279,7 +298,7 @@
     for (var i = 0; i < objs.length; i++) {
       var o = objs[i], f = flowers[o.f], g = growth(f, tt), qt = QT[D.bunches[i].q], fr = clamp((tt - qt[0]) / qt[1]);
       var cnt = o.steps[Math.round(fr * GM)];
-      if (cnt !== o.last) { o.mesh.geometry.setDrawRange(0, cnt); o.mesh.visible = cnt > 0; o.last = cnt; }
+      if (cnt !== o.last) { o.mesh.geometry.setDrawRange(0, cnt); o.out.geometry.setDrawRange(0, cnt); o.mesh.visible = o.out.visible = cnt > 0; o.last = cnt; }
       if (!o.mesh.visible) continue;
       var op = 1;
       if (cut) {
@@ -291,11 +310,11 @@
       op = Math.min(op, 1 - 0.96 * dim);
       o.op = o.op == null ? op : o.op + (op - o.op) * sm;          // ease every opacity change
       o.mat.opacity = o.op; o.mat.depthWrite = o.op > 0.6; o.mesh.castShadow = o.op > 0.5;
-      o.mat.color.copy(o.base).lerp(GREY, 0.8 * dim);
-      if (petalSet[i]) { o.mat.color.lerp(GOLD, w); o.mat.emissive.copy(GOLD).multiplyScalar(0.55 * w); }
-      else if (f.step === 3 && f.ord === 9) o.mat.emissive.copy(GOLD).multiplyScalar(0.05 * w);
-      else if (g > 0 && g < 1 && f.step !== 2) o.mat.emissive.setRGB(0.05, 0.06, 0.09);   // the flower being worked
-      else o.mat.emissive.setRGB(0, 0, 0);
+      o.matO.opacity = o.op * 0.85; o.matO.depthWrite = o.op > 0.6;
+      o.mat.color.copy(o.base).lerp(GREY_L, 0.8 * dim);
+      if (petalSet[i]) o.mat.color.lerp(GOLD_L, w);
+      else if (f.step === 3 && f.ord === 9) o.mat.color.lerp(GOLD_L, 0.12 * w);
+      else if (g > 0 && g < 1 && f.step !== 2) o.mat.color.lerp(WHITE_L, 0.18);   // the flower being worked
     }
     if (surf) surf.material.opacity = 0.035 * (1 - 0.8 * w);
 

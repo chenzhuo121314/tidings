@@ -18,7 +18,7 @@
     s.k.forEach(function (k) { madeAt[k] = t; });
     var o = D.bunches[s.k[0]].f; stepOfFlower[t] = o; (flowerSteps[o] = flowerSteps[o] || []).push(t);
   });
-  var COL = [[111, 160, 226], [190, 84, 70], [196, 228, 240]];
+  var PAL = window.TIDINGS_PALETTE;
 
   // the copies of the pattern that show in the window x in [-Lm/2 - EXT, Lm/2 + EXT], y in [-H/2, H/2]
   var T = [];
@@ -46,16 +46,20 @@
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hc); g.lineCap = 'round';
     var s = steps[t], now = {}, slip = {};
     s.k.forEach(function (k) { now[k] = 1; }); s.s.forEach(function (k) { slip[k] = 1; });
-    var lw = Math.max(1.2, sc * 0.075);
-    segs.forEach(function (q) {
-      var k = q[0], b = D.bunches[k], f = D.flowers[b.f], outside = Math.max(Math.abs(q[1][0]), Math.abs(q[2][0])) > LM / 2 + 1e-3;
-      var dim = outside ? 0.35 : 1, c, a, w = lw;
-      if (madeAt[k] === undefined || madeAt[k] > t) { c = [88, 80, 74]; a = 0.55; w = lw * 0.6; }
-      else { c = COL[f.step - 1]; a = 0.95; if (b.c === 'five') w = lw * 1.4; }
-      if (now[k]) { c = [255, 255, 255]; a = 1; w = lw * 1.7; }
-      if (slip[k]) { c = [241, 201, 122]; a = 1; w = lw * 1.4; g.setLineDash([lw * 2, lw * 1.6]); }
-      g.strokeStyle = 'rgba(' + c + ',' + a * dim + ')'; g.lineWidth = w;
-      g.beginPath(); g.moveTo(X(q[1]), Y(q[1])); g.lineTo(X(q[2]), Y(q[2])); g.stroke(); g.setLineDash([]);
+    // as on the flat pattern: a coloured stroke over a slightly wider dark one; bunches not made yet stay thin and grey
+    var pad = Math.max(1, sc * PAL.OUTLINE);
+    [0, 1].forEach(function (pass) {
+      segs.forEach(function (q) {
+        var k = q[0], outside = Math.max(Math.abs(q[1][0]), Math.abs(q[2][0])) > LM / 2 + 1e-3;
+        var dim = outside ? 0.35 : 1, w = Math.max(1.2, sc * PAL.width(k)), c, a, made = !(madeAt[k] === undefined || madeAt[k] > t);
+        if (!made && !now[k]) { if (!pass) return; c = [88, 80, 74]; a = 0.55; w *= 0.45; }
+        else { c = PAL.bunch(k); a = 1; }
+        if (now[k]) { c = [255, 255, 255]; w *= 1.25; }
+        if (slip[k]) { c = [241, 201, 122]; if (pass) g.setLineDash([w * 1.4, w * 1.1]); }
+        if (!pass) { c = PAL.DARK; w += pad; a = 0.85; }
+        g.strokeStyle = 'rgba(' + c + ',' + a * dim + ')'; g.lineWidth = w;
+        g.beginPath(); g.moveTo(X(q[1]), Y(q[1])); g.lineTo(X(q[2]), Y(q[2])); g.stroke(); g.setLineDash([]);
+      });
     });
     eyes.forEach(function (q) {
       if (q[0] !== s.v) return;
@@ -65,7 +69,7 @@
     var cur = stepOfFlower[t];
     labels.forEach(function (q) {
       var o = q[0], started = flowerSteps[o] && flowerSteps[o][0] <= t;
-      var c = COL[D.flowers[o].step - 1];                     // the flower's number, in its row's colour
+      var c = PAL.flower(o);                                  // the flower's number, in its own colour
       g.fillStyle = o === cur ? '#ffffff' : 'rgba(' + c + ',' + (started ? 0.95 : 0.45) + ')';
       g.fillText(String(D.flowers[o].ord), X(q[1]), Y(q[1]) - 8);
     });

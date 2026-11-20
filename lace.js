@@ -8,18 +8,8 @@
   var X0 = -7.6, X1 = 7.6, Y0 = -H / 2, Y1 = H / 2;            // the window, around the middle of the strip
   function L() { return I18N[/^zh/.test(document.documentElement.lang) ? 'zh' : 'en']; }
 
-  // the yarn's colours, as in the other mathematics pictures
-  var rgb = function (h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); };
-  var BAND_A = ['#6f93cc', '#5e9cbc', '#93abe0', '#7fa6d6'].map(rgb), BAND_B = ['#8fc9dc', '#b2ddef', '#a2d4e6', '#c2e4f0'].map(rgb);
-  var CRAN = rgb('#9a3832'), MIDR = rgb('#c05a4f'), ROSE = rgb('#e3a093');
-  var mix = function (a, b, t) { return a.map(function (x, i) { return x + (b[i] - x) * t; }); };
-  function cyc(st, u) { u = ((u % 1) + 1) % 1; var x = u * st.length, j = Math.floor(x); return mix(st[j], st[(j + 1) % st.length], x - j); }
-  function rimCol(u) { var w = 0.5 - 0.5 * Math.cos(2 * Math.PI * u); return mix(mix(CRAN, MIDR, Math.min(1, 2 * w)), ROSE, Math.max(0, 2 * w - 1)); }
-  function colour(k) {
-    var f = D.flowers[D.bunches[k].f];
-    if (f.step === 2) return rimCol((f.ord - 1) / 32);
-    return cyc(f.step === 1 ? BAND_A : BAND_B, Math.atan2(f.c[1], f.c[0]) / Math.PI);
-  }
+  // the flat pattern's colours and strokes
+  var PAL = window.TIDINGS_PALETTE, colour = function (k) { return PAL.bunch(k); };
 
   // the copies of the chart that reach the window
   var T = [];
@@ -33,7 +23,7 @@
     T.forEach(function (tr) {
       var a = tr(e[0], e[1]), b = tr(e[2], e[3]);
       if (!near(a, 1) && !near(b, 1)) return;
-      var c = colour(k); segs.push([a, b, c]); byPair[key(a) + '|' + key(b)] = byPair[key(b) + '|' + key(a)] = c;
+      var c = colour(k); segs.push([a, b, c, k]); byPair[key(a) + '|' + key(b)] = byPair[key(b) + '|' + key(a)] = c;
     });
   });
   // holes: each takes the average colour of the bunches around it; they are patched in a sweep from left to right
@@ -66,10 +56,13 @@
       g.fillStyle = 'rgba(' + h.c + ',' + (0.62 * a) + ')';
       g.beginPath(); h.q.forEach(function (p, j) { g[j ? 'lineTo' : 'moveTo'](X(p), Y(p)); }); g.closePath(); g.fill();
     });
-    var lw = Math.max(1.4, sc * 0.11);
-    segs.forEach(function (s) {
-      g.strokeStyle = 'rgb(' + s[2].map(Math.round) + ')'; g.lineWidth = lw;
-      g.beginPath(); g.moveTo(X(s[0]), Y(s[0])); g.lineTo(X(s[1]), Y(s[1])); g.stroke();
+    var pad = Math.max(1, sc * PAL.OUTLINE);
+    [0, 1].forEach(function (pass) {                  // the dark strokes, then the coloured ones
+      segs.forEach(function (s) {
+        var w = Math.max(1.4, sc * PAL.width(s[3]));
+        g.strokeStyle = pass ? 'rgb(' + s[2] + ')' : 'rgba(' + PAL.DARK + ',.85)'; g.lineWidth = pass ? w : w + pad;
+        g.beginPath(); g.moveTo(X(s[0]), Y(s[0])); g.lineTo(X(s[1]), Y(s[1])); g.stroke();
+      });
     });
   }
   var btn = document.getElementById('laceFill');
