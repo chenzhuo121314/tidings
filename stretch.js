@@ -166,10 +166,13 @@
   function periods() { return { a: Q[V1][0] - Q[V0][0], b: Q[V1][1] + Q[V0][1], h: Q[V3][1] - Q[V2][1] }; }
   function pathTerms(v) { var out = []; while (v !== root) { out.push([PE[v], PS[v]]); v = parentOf(v); } return out; }
   var A_TERMS = pathTerms(V1).map(function (t) { return [t[0], t[1]]; }).concat(pathTerms(V0).map(function (t) { return [t[0], -t[1]]; }));
-  function gradA(th, gr) {                          // d a / d th
-    A_TERMS.forEach(function (t) {
+  var H_TERMS = pathTerms(V3).map(function (t) { return [t[0], t[1]]; }).concat(pathTerms(V2).map(function (t) { return [t[0], -t[1]]; }));
+  function gradPath(terms, comp, w, th, gr) {       // gr += w * d (sum of the path's x or y components) / d th
+    terms.forEach(function (t) {
       var e = E[t[0]], d = DK[e.k], c = chainOfK[e.k]; if (fixed[c]) return;
-      var an = sK[e.k] * th[c]; gr[c] += t[1] * sK[e.k] * (-Math.sin(an) * d[0] - Math.cos(an) * d[1]);
+      var an = sK[e.k] * th[c], dx = -Math.sin(an) * d[0] - Math.cos(an) * d[1], dy = Math.cos(an) * d[0] - Math.sin(an) * d[1];
+      if (e.r) dy = -dy;
+      gr[c] += w * t[1] * sK[e.k] * (comp ? dy : dx);
     });
   }
 
@@ -193,11 +196,14 @@
   function cornerAngle(cn, th) { return cn.phi0 + cn.terms[0][1] * th[cn.terms[0][0]] + cn.terms[1][1] * th[cn.terms[1][0]]; }
   function minCorner(th) { var m = 9; corners.forEach(function (cn) { m = Math.min(m, cornerAngle(cn, th), cn.max + PHI - cornerAngle(cn, th)); }); return m; }
 
-  // the widest pattern: push the round up, keep every corner within [30 deg, 180 deg - 30 deg] and every opening closed
+  // the widest opening: push the model's inner opening up, keep every corner within [30 deg, 180 deg - 30 deg] and
+  // every large opening closed. Pushing the round alone stops at a saddle (leaning either way lowers the height
+  // alike), so the search starts slightly leaned.
   function widest() {
-    var th = new Array(NC).fill(0);
+    var th = correct(look.map(function (l, c) { return fam[c] === 2 ? 0.05 * l : 0; }));
     for (var it = 0; it < 900; it++) {
-      var gr = new Array(NC).fill(0), c, nrm = 0; gradA(th, gr);
+      var gr = new Array(NC).fill(0), c, nrm = 0;
+      gradPath(A_TERMS, 0, 1 / Math.PI, th, gr); gradPath(H_TERMS, 1, -2 * REACH / H, th, gr);
       for (c = 0; c < NC; c++) nrm += gr[c] * gr[c];
       var step = 0.02 / Math.sqrt(nrm + 1e-12) * (it < 600 ? 1 : (900 - it) / 300);
       for (c = 0; c < NC; c++) if (!fixed[c]) th[c] += step * gr[c];
@@ -314,19 +320,45 @@
     cv.width = Math.round(W * dpr); cv.height = Math.round(Hc * dpr); sc = Math.min(W / (2 * MX), Hc / (2 * MY)); draw();
   }
   var S = function (p) { return [W / 2 + p[0] * sc, Hc / 2 - p[1] * sc]; };
-  var state = { lean: 0, sel: null, selOff: 0, sway: false, time: 0, wide: 0 };
+  function fresh() { return { lean: 0, sel: null, offs: new Array(NC).fill(0), sway: false, time: 0, wide: 0 }; }
+  var state = fresh();          // offs: each chain's own lean, kept when another chain is picked
   var TH_MAX = null, thPrev = new Array(NC).fill(0), wantPrev = new Array(NC).fill(0), D0 = null, DMAX = null;
   var info = document.getElementById('shearInfo');
   function L() { return I18N[/^zh/.test(document.documentElement.lang) ? 'zh' : 'en']; }
-  function draw() {
+  function wantOf(st, swayAmp) {
     var want = [];
     for (var c = 0; c < NC; c++) {
-      var a = (TH_MAX ? state.wide * TH_MAX[c] : 0) + (fam[c] === 2 ? state.lean * look[c] : 0) + (c === state.sel ? state.selOff * look[c] : 0);
-      if (state.sway) a += 0.24 * Math.sin(state.time * wave[c].rate + wave[c].ph);
+      var a = (TH_MAX ? st.wide * TH_MAX[c] : 0) + (fam[c] === 2 ? st.lean * look[c] : 0) + st.offs[c] * look[c];
+      if (st.sway) a += swayAmp * 0.24 * Math.sin(st.time * wave[c].rate + wave[c].ph);
       want.push(a);
     }
+    return want;
+  }
+  function settle(want) {
     var th = correct(thPrev.map(function (x, c) { return x + want[c] - wantPrev[c]; }));
     if (maxAbs(residual(th)) > 1e-7) th = correct(want);           // lost the thread: start again from the request
+    return th;
+  }
+  var FLOOR = PHI - 1e-6;
+  var ok = function (th) { return maxAbs(residual(th)) < 1e-7 && minCorner(th) >= FLOOR; };
+  // A control may not close any corner tighter than 30 deg: go as far towards the request as the corners allow.
+  // f(t) gives the state at fraction t of the way from where the pattern is now (t = 0) to the request (t = 1).
+  function reach(f) {
+    var th = settle(wantOf(f(1), 1)); if (ok(th)) return { t: 1, th: th };
+    var lo = 0, hi = 1, best = null;
+    for (var i = 0; i < 14; i++) {
+      var m = (lo + hi) / 2, tm = settle(wantOf(f(m), 1));
+      if (ok(tm)) { lo = m; best = tm; } else hi = m;
+    }
+    return { t: lo, th: best || thPrev.slice() };
+  }
+  function draw() {
+    var want = wantOf(state, 1), th = settle(want);
+    if (state.sway && !ok(th)) {                     // the sway shrinks near the limit instead of forcing a corner shut
+      var lo = 0, hi = 1, best = settle(wantOf(state, 0));
+      for (var i = 0; i < 10; i++) { var m = (lo + hi) / 2, tm = settle(wantOf(state, m)); if (ok(tm)) { lo = m; best = tm; } else hi = m; }
+      want = wantOf(state, lo); th = best;
+    }
     thPrev = th; wantPrev = want;
     layout(th);
     var pr = periods();
@@ -362,14 +394,24 @@
       var t = Math.max(0, Math.min(1, ((x - a[0]) * ax + (y - a[1]) * ay) / (ax * ax + ay * ay))), d = Math.hypot(a[0] + ax * t - x, a[1] + ay * t - y);
       if (d < bdist) { bdist = d; best = e; }
     });
-    if (best && bdist < 14) { state.sel = chainOfK[best.k]; state.selOff = 0; document.getElementById('shearOne').value = 0; draw(); }
+    if (best && bdist < 14) { state.sel = chainOfK[best.k]; document.getElementById('shearOne').value = Math.round(state.offs[state.sel] * 180 / Math.PI); draw(); }
   });
+  // a slider moves its part of the state as far as the corners allow, and is put back where the pattern stopped
+  function slide(el, field, scale) {
+    var one = field === 'one', get = function (st) { return one ? st.offs[st.sel] : st[field]; };
+    var set = function (st, v) { if (one) { st.offs = st.offs.slice(); st.offs[st.sel] = v; } else st[field] = v; };
+    var from = get(state), to = +el.value * scale;
+    var r = reach(function (t) { var st = Object.assign({}, state); set(st, from + t * (to - from)); return st; });
+    set(state, from + r.t * (to - from));
+    if (r.t < 1) el.value = Math.round(get(state) / scale * 100) / 100;
+    draw();
+  }
   var wideEl = document.getElementById('shearWide');
-  wideEl.addEventListener('input', function (e) { state.wide = +e.target.value / 100; draw(); });
-  document.getElementById('shearLean').addEventListener('input', function (e) { state.lean = +e.target.value * Math.PI / 180; draw(); });
-  document.getElementById('shearOne').addEventListener('input', function (e) { if (state.sel === null) return; state.selOff = +e.target.value * Math.PI / 180; draw(); });
+  wideEl.addEventListener('input', function (e) { slide(e.target, 'wide', 1 / 100); });
+  document.getElementById('shearLean').addEventListener('input', function (e) { slide(e.target, 'lean', Math.PI / 180); });
+  document.getElementById('shearOne').addEventListener('input', function (e) { if (state.sel === null) { e.target.value = 0; return; } slide(e.target, 'one', Math.PI / 180); });
   document.getElementById('shearReset').addEventListener('click', function () {
-    state = { lean: 0, sel: null, selOff: 0, sway: false, time: 0, wide: 0 };
+    state = fresh();
     thPrev = new Array(NC).fill(0); wantPrev = new Array(NC).fill(0);
     ['shearLean', 'shearOne', 'shearWide'].forEach(function (id) { document.getElementById(id).value = 0; }); setSway(); draw();
   });
