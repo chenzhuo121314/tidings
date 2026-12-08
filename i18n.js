@@ -108,6 +108,7 @@ window.I18N = {
       '<span class="refs">[1] N. G. de Bruijn, Algebraic theory of Penrose\'s non-periodic tilings of the plane, <a href="https://doi.org/10.1016/1385-7258(81)90016-0">I</a>, <a href="https://doi.org/10.1016/1385-7258(81)90017-2">II</a>. <i>Indag. Math. (Proc.)</i> 84 [= 43] (1981), 39–52, 53–66.<br>[2] R. Kenyon, J.-M. Schlenker, <a href="https://doi.org/10.1090/S0002-9947-04-03545-7">Rhombic embeddings of planar quad-graphs</a>. <i>Trans. Amer. Math. Soc.</i> 357 (2005), 3443–3458.<br>[3] P. L. Chebyshev, Sur la coupe des vêtements. <i>Assoc. franç. pour l\'avancement des sciences, Congrès de Paris</i> (1878), 154–155.<br>[4] É. Ghys, <a href="https://doi.org/10.4171/LEM/57-1-8">Sur la coupe des vêtements : variation autour d\'un thème de Tchebychev</a>. <i>L\'Enseignement Math.</i> 57 (2011), 165–208.</span>',
     ],
     footer: 'Tidings of Blossoms over the Glacier · 冰河花信 · 2026',
+    legal: '© 2026 Zhuo Chen. All rights reserved. Please ask before reusing the photos, renders or pattern. This page counts visits anonymously and uses no cookies.',
     band: 'band',
     count: function (n, turn) { return '  (' + n + ' of 32 · turn ' + turn + ')'; },
     CAP: [
@@ -245,6 +246,7 @@ window.I18N = {
       '<span class="refs">[1] N. G. de Bruijn, Algebraic theory of Penrose\'s non-periodic tilings of the plane, <a href="https://doi.org/10.1016/1385-7258(81)90016-0">I</a>, <a href="https://doi.org/10.1016/1385-7258(81)90017-2">II</a>. <i>Indag. Math. (Proc.)</i> 84 [= 43] (1981), 39–52, 53–66.<br>[2] R. Kenyon, J.-M. Schlenker, <a href="https://doi.org/10.1090/S0002-9947-04-03545-7">Rhombic embeddings of planar quad-graphs</a>. <i>Trans. Amer. Math. Soc.</i> 357 (2005), 3443–3458.<br>[3] P. L. Chebyshev, Sur la coupe des vêtements. <i>Assoc. franç. pour l\'avancement des sciences, Congrès de Paris</i> (1878), 154–155.<br>[4] É. Ghys, <a href="https://doi.org/10.4171/LEM/57-1-8">Sur la coupe des vêtements : variation autour d\'un thème de Tchebychev</a>. <i>L\'Enseignement Math.</i> 57 (2011), 165–208.</span>',
     ],
     footer: '冰河花信 · Tidings of Blossoms over the Glacier · 2026',
+    legal: '© 2026 Zhuo Chen 保留所有权利。如需使用照片、渲染图或花纹，请先征得同意。本页匿名统计访问次数，不使用 cookie。',
     band: '第一条带',
     count: function (n, turn) { return '（' + n + ' / 32 · 第 ' + turn + ' 圈）'; },
     CAP: [

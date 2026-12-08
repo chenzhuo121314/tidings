@@ -230,6 +230,8 @@ html[lang^="zh"] .mtext h3, html[lang^="zh"] .deeper h3 { font-family: var(--zh-
 .refs i { font-style: italic; }
 
 footer { max-width: var(--wrap); margin: 72px auto 0; padding: 28px 16px 56px; color: var(--mute); font-family: var(--serif); font-style: italic; font-size: 1rem; border-top: 1px solid var(--line); text-align: center; }
+footer .legal { margin: 10px 0 0; font-family: var(--sans); font-style: normal; font-size: .74rem; letter-spacing: .02em; opacity: .8; }
+html[lang^="zh"] footer .legal { letter-spacing: .06em; }
 
 @media (max-width: 960px) {
   .top .links { display: none; }
