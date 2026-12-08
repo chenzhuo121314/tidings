@@ -177,7 +177,7 @@
   }
 
   // the corners of every face in the bright strip; a corner's angle is linear in the chain angles
-  var PHI = 30 * Math.PI / 180, corners = [];
+  var PHI = 0, corners = [];                     // corners may close all the way: a rhombus can flatten to a line
   var rot = function (e) { return (e.r ? -1 : 1) * sK[e.k]; };      // how a drawn edge turns per unit of its chain's angle
   var ccw = function (u, w) { var t = Math.atan2(u[0] * w[1] - u[1] * w[0], u[0] * w[0] + u[1] * w[1]); return t < 0 ? t + 2 * Math.PI : t; };
   faces.forEach(function (f) {
@@ -196,7 +196,7 @@
   function cornerAngle(cn, th) { return cn.phi0 + cn.terms[0][1] * th[cn.terms[0][0]] + cn.terms[1][1] * th[cn.terms[1][0]]; }
   function minCorner(th) { var m = 9; corners.forEach(function (cn) { m = Math.min(m, cornerAngle(cn, th), cn.max + PHI - cornerAngle(cn, th)); }); return m; }
 
-  // the widest opening: push the model's inner opening up, keep every corner within [30 deg, 180 deg - 30 deg] and
+  // the widest opening: push the model's inner opening up, keep every corner within [0, 180 deg] (no face turns over) and
   // every large opening closed. Pushing the round alone stops at a saddle (leaning either way lowers the height
   // alike), so the search starts slightly leaned.
   function widest() {
@@ -341,7 +341,7 @@
   }
   var FLOOR = PHI - 1e-6;
   var ok = function (th) { return maxAbs(residual(th)) < 1e-7 && minCorner(th) >= FLOOR; };
-  // A control may not close any corner tighter than 30 deg: go as far towards the request as the corners allow.
+  // A control may not turn any face over: go as far towards the request as the corners allow.
   // f(t) gives the state at fraction t of the way from where the pattern is now (t = 0) to the request (t = 1).
   function reach(f) {
     var th = settle(wantOf(f(1), 1)); if (ok(th)) return { t: 1, th: th };
@@ -352,12 +352,21 @@
     }
     return { t: lo, th: best || thPrev.slice() };
   }
+  // The automatic sway stays gentle: it closes no corner tighter than 30 deg, or, when the sliders have already
+  // gone further, than half the tightest corner they left. The sliders themselves may close corners all the way.
+  // The floor is taken when the sway starts or a control moves, not every frame: the pattern drifts a little as
+  // it sways, and a floor read from the drifting pattern would creep down.
+  var SWAY_FLOOR = 30 * Math.PI / 180, swayFloor = SWAY_FLOOR;
+  function noteFloor() { var m = minCorner(thPrev); swayFloor = m >= SWAY_FLOOR ? SWAY_FLOOR : m / 2; }
   function draw() {
     var want = wantOf(state, 1), th = settle(want);
-    if (state.sway && !ok(th)) {                     // the sway shrinks near the limit instead of forcing a corner shut
-      var lo = 0, hi = 1, best = settle(wantOf(state, 0));
-      for (var i = 0; i < 10; i++) { var m = (lo + hi) / 2, tm = settle(wantOf(state, m)); if (ok(tm)) { lo = m; best = tm; } else hi = m; }
-      want = wantOf(state, lo); th = best;
+    if (state.sway) {
+      var calm = function (t) { return maxAbs(residual(t)) < 1e-7 && minCorner(t) >= swayFloor - 1e-6; };
+      if (!calm(th)) {                               // the sway shrinks near its limit, or holds still
+        var lo = 0, hi = 1, best = null;
+        for (var i = 0; i < 10; i++) { var m = (lo + hi) / 2, tm = settle(wantOf(state, m)); if (calm(tm)) { lo = m; best = tm; } else hi = m; }
+        if (best) { want = wantOf(state, lo); th = best; } else { want = wantPrev; th = thPrev; }
+      }
     }
     thPrev = th; wantPrev = want;
     layout(th);
@@ -404,7 +413,7 @@
     var r = reach(function (t) { var st = Object.assign({}, state); set(st, from + t * (to - from)); return st; });
     set(state, from + r.t * (to - from));
     if (r.t < 1) el.value = Math.round(get(state) / scale * 100) / 100;
-    draw();
+    draw(); noteFloor();
   }
   var wideEl = document.getElementById('shearWide');
   wideEl.addEventListener('input', function (e) { slide(e.target, 'wide', 1 / 100); });
@@ -413,11 +422,11 @@
   document.getElementById('shearReset').addEventListener('click', function () {
     state = fresh();
     thPrev = new Array(NC).fill(0); wantPrev = new Array(NC).fill(0);
-    ['shearLean', 'shearOne', 'shearWide'].forEach(function (id) { document.getElementById(id).value = 0; }); setSway(); draw();
+    ['shearLean', 'shearOne', 'shearWide'].forEach(function (id) { document.getElementById(id).value = 0; }); setSway(); draw(); noteFloor();
   });
   var swayBtn = document.getElementById('shearSway');
   function setSway() { swayBtn.classList.toggle('on', state.sway); }
-  swayBtn.addEventListener('click', function () { state.sway = !state.sway; setSway(); });
+  swayBtn.addEventListener('click', function () { state.sway = !state.sway; if (state.sway) noteFloor(); setSway(); });
   document.addEventListener('tidings-lang', function () { draw(); });
   var last = 0, visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(cv);
